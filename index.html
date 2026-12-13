@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#18231d">
+  <meta name="description" content="Minecraft Bingo — создавай лобби, собирай команды и играй вместе.">
+  <title>Minecraft Bingo — мультиплеер</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="background-grid" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Minecraft Bingo — главная">
+      <span class="brand-icon">▦</span>
+      <span>MINECRAFT <b>BINGO</b></span>
+    </a>
+    <div class="topbar-note"><span class="online-dot"></span> Мультиплеерное бинго</div>
+  </header>
+
+  <main>
+    <section id="home-screen" class="home-screen">
+      <div class="hero">
+        <div class="eyebrow">⛏️ СОБИРАЙ КОМАНДУ И ИГРАЙ</div>
+        <h1>Твоё поле.<br><span>Твои правила.</span></h1>
+        <p>Создай лобби, отправь пароль друзьям и отмечайте задания вместе в реальном времени.</p>
+      </div>
+
+      <div class="forms-grid">
+        <section class="panel create-panel">
+          <div class="panel-heading">
+            <div class="panel-icon green-icon">＋</div>
+            <div><h2>Создать лобби</h2><p>Настрой поле и загрузи свои задания</p></div>
+          </div>
+          <form id="create-form">
+            <label for="create-nickname">Твой никнейм</label>
+            <input id="create-nickname" name="nickname" maxlength="20" placeholder="Например, Steve" autocomplete="nickname" required>
+
+            <div class="two-columns">
+              <div>
+                <label for="create-password">Пароль лобби</label>
+                <input id="create-password" name="password" type="text" minlength="4" maxlength="64" placeholder="От 4 символов" required>
+              </div>
+              <div>
+                <label for="board-size">Размер поля</label>
+                <select id="board-size" name="size">
+                  <option value="2">2 × 2</option><option value="3">3 × 3</option><option value="4">4 × 4</option>
+                  <option value="5" selected>5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option>
+                  <option value="8">8 × 8</option><option value="9">9 × 9</option><option value="10">10 × 10</option>
+                  <option value="11">11 × 11</option><option value="12">12 × 12</option><option value="13">13 × 13</option>
+                  <option value="14">14 × 14</option><option value="15">15 × 15</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="json-label-row">
+              <label for="json-input">Задания в формате JSON</label>
+              <button type="button" class="text-button" id="sample-button">Загрузить пример</button>
+            </div>
+            <textarea id="json-input" spellcheck="false" placeholder='[
+  {"name": "Добудь 3 алмаза"},
+  {"name": "Найди деревню"},
+  {"name": "Скрафти щит"}
+]' required></textarea>
+            <div class="file-row">
+              <label class="file-button" for="json-file">⇧ Выбрать .json файл</label>
+              <input id="json-file" type="file" accept=".json,application/json" hidden>
+              <span id="tile-count" class="muted">Нужно 25 заданий для поля 5 × 5</span>
+            </div>
+            <button class="primary-button" type="submit">Создать лобби <span>→</span></button>
+          </form>
+        </section>
+
+        <section class="panel join-panel">
+          <div class="panel-heading">
+            <div class="panel-icon blue-icon">⇥</div>
+            <div><h2>Присоединиться</h2><p>Уже есть пароль от друзей?</p></div>
+          </div>
+          <form id="join-form">
+            <label for="join-nickname">Твой никнейм</label>
+            <input id="join-nickname" name="nickname" maxlength="20" placeholder="Например, Alex" autocomplete="nickname" required>
+            <label for="join-password">Пароль лобби</label>
+            <input id="join-password" name="password" maxlength="64" placeholder="Введи пароль от друзей" required>
+            <button class="primary-button blue-button" type="submit">Войти в лобби <span>→</span></button>
+          </form>
+          <div class="join-hint">
+            <span class="hint-icon">i</span>
+            <p>Пароль должен совпадать с тем, который использовали при создании лобби. Отправь его всем участникам.</p>
+          </div>
+          <div class="mini-board" aria-hidden="true">
+            <span></span><span class="mini-green"></span><span></span><span class="mini-blue"></span><span></span>
+            <span class="mini-yellow"></span><span></span><span class="mini-green"></span><span></span><span class="mini-red"></span>
+            <span></span><span class="mini-blue"></span><span class="mini-yellow"></span><span></span><span></span>
+          </div>
+        </section>
+      </div>
+      <p class="footer-note">Сделано для дружеских Minecraft Bingo · Версия 1.0</p>
+    </section>
+
+    <section id="game-screen" class="game-screen" hidden>
+      <div class="game-header">
+        <div>
+          <div class="eyebrow">ЛОББИ <span id="room-id"></span></div>
+          <h1 class="game-title">Minecraft <span>Bingo</span></h1>
+          <p id="game-subtitle" class="game-subtitle">Поле синхронизируется у всех игроков</p>
+        </div>
+        <button id="leave-button" class="ghost-button" type="button">← Выйти из лобби</button>
+      </div>
+
+      <div class="game-layout">
+        <section class="board-panel panel">
+          <div class="board-toolbar">
+            <div><h2>Игровое поле</h2><p id="board-meta">5 × 5 · 25 заданий</p></div>
+            <div class="progress-block"><strong id="progress-count">0 / 25</strong><span>отмечено</span></div>
+          </div>
+          <div id="bingo-board" class="bingo-board" aria-label="Поле бинго"></div>
+          <div class="board-legend"><span class="legend-dot"></span> Цвет клетки показывает, какая команда её отметила</div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel player-panel">
+            <div class="side-heading"><div><h2>Игроки</h2><p><span id="player-count">1</span> в лобби</p></div><span class="players-icon">♟</span></div>
+            <div id="player-list" class="player-list"></div>
+          </section>
+
+          <section class="panel color-panel">
+            <div class="side-heading"><div><h2>Твоя команда</h2><p>Выбери цвет или присоединись к игроку</p></div><span class="palette-icon">◈</span></div>
+            <div class="current-team"><span id="current-color-dot" class="color-dot"></span><div><strong id="current-team-name">Твой цвет</strong><small>Клетки будут отмечаться этим цветом</small></div></div>
+            <label class="color-picker-label" for="custom-color">Свой цвет</label>
+            <input id="custom-color" class="color-picker" type="color" value="#42a5f5">
+            <div class="team-help">Нажми на игрока выше, чтобы перейти в его команду. Игроки с одинаковым цветом играют за одну команду.</div>
+          </section>
+
+          <section class="rules-card">
+            <strong>Как отмечать клетки</strong>
+            <p>Нажми на задание, чтобы закрасить его цветом своей команды. Повторное нажатие на свою клетку снимет отметку. Чужую клетку можно перекрасить.</p>
+          </section>
+        </aside>
+      </div>
+      <p class="footer-note">Все отметки обновляются у участников лобби автоматически.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
